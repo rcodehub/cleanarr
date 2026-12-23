@@ -13,7 +13,7 @@ import main
 import plex as plex_mod
 import store as store_mod
 
-HEAD = {"X-Cleanarr": "1"}
+HEAD = {"X-DupeJanitor": "1"}
 plex_mod.time = type("T", (), {"time": staticmethod(time.time), "sleep": staticmethod(lambda s: None)})
 
 

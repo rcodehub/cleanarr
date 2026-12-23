@@ -1,7 +1,7 @@
 services:
-  cleanarr:
-    image: ghcr.io/rcodehub/cleanarr:latest
-    container_name: cleanarr
+  dupejanitor:
+    image: ghcr.io/rcodehub/dupejanitor:latest
+    container_name: dupejanitor
     ports:
       - "5000:8080"
     environment:

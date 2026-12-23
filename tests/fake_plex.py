@@ -1,4 +1,4 @@
-"""A small stand-in for Plex Media Server: real HTTP, Plex's XML, just the parts Cleanarr uses.
+"""A small stand-in for Plex Media Server: real HTTP, Plex's XML, just the parts DupeJanitor uses.
 
 Run it alone for a demo server:  python3 tests/fake_plex.py 32499
 """

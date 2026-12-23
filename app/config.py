@@ -3,7 +3,7 @@ import os
 
 from store import read_json, write_json
 
-APP_NAME = "Cleanarr"
+APP_NAME = "DupeJanitor"
 CONFIG_DIR = os.environ.get("CONFIG_DIR") or "/config"
 BUILD = {"number": os.environ.get("BUILD_NUMBER") or "dev", "sha": (os.environ.get("BUILD_SHA") or "")[:7]}
 

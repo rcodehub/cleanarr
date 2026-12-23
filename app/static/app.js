@@ -43,10 +43,10 @@ async function api(path, data) {
   let r;
   try {
     r = await fetch(path, data === undefined ? {} : {
-      method: "POST", body: JSON.stringify(data), headers: { "Content-Type": "application/json", "X-Cleanarr": "1" },
+      method: "POST", body: JSON.stringify(data), headers: { "Content-Type": "application/json", "X-DupeJanitor": "1" },
     });
   } catch {
-    throw new Error("Cleanarr isn't answering. Is the container running?");
+    throw new Error("DupeJanitor isn't answering. Is the container running?");
   }
   const json = await r.json().catch(() => ({}));
   if (json.login) location.href = "/login";

@@ -202,7 +202,7 @@ class Plex:
         libraries, _ = self.chosen(settings, server)
         lib = next((x for x in libraries if x["id"] == int(item.librarySectionID or -1)), None)
         if lib is None or item.type not in TYPES.values():
-            raise PlexError("This item isn't in a library Cleanarr is set to scan.")
+            raise PlexError("This item isn't in a library DupeJanitor is set to scan.")
         return self._item(item, lib["name"], kind, server)
 
     def delete(self, key, version):

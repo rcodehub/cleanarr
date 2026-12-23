@@ -1,4 +1,4 @@
-# Cleanarr
+# DupeJanitor
 
 Finds movies and episodes that Plex has more than one version of, suggests which one to keep, and deletes the rest through Plex. It also finds leftover sample files.
 
@@ -11,21 +11,21 @@ This is a modernized fork of [se1exin/Cleanarr](https://github.com/se1exin/Clean
 1. In Plex, turn on **Settings > Library > Allow media deletion**.
 2. Find your [Plex token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/).
 
-Cleanarr only talks to Plex, so it needs no access to your media folders.
+DupeJanitor only talks to Plex, so it needs no access to your media folders.
 
 ## Install
 
-**Unraid:** use the template [`cleanarr.xml`](cleanarr.xml).
+**Unraid:** use the template [`dupejanitor.xml`](dupejanitor.xml).
 
 **Docker Compose:** see [`docker-compose.yml`](docker-compose.yml).
 
 **Docker:**
 
 ```shell
-docker run -d --name cleanarr -p 5000:8080 -v /path/to/config:/config \
+docker run -d --name dupejanitor -p 5000:8080 -v /path/to/config:/config \
   -e PLEX_BASE_URL=http://192.168.1.100:32400 -e PLEX_TOKEN=your-token \
   -e UI_PASSWORD=choose-a-password -e DRY_RUN=1 \
-  ghcr.io/rcodehub/cleanarr:latest
+  ghcr.io/rcodehub/dupejanitor:latest
 ```
 
 Then open `http://your-server:5000`. When the results look right, set `DRY_RUN` to `0`.
@@ -59,7 +59,7 @@ A title is only suggested for deletion when nothing about it looks odd. These ne
 - the best version lacks an audio language that another one has
 - Plex can't find a file, or hasn't analyzed it yet
 
-Before every deletion, Cleanarr asks Plex for the current state and refuses if no working version would be left. Samples are the exception: you can delete one that is a title's only file, but it is never suggested. Afterwards it checks that Plex really removed the file. Everything is listed under **History**.
+Before every deletion, DupeJanitor asks Plex for the current state and refuses if no working version would be left. Samples are the exception: you can delete one that is a title's only file, but it is never suggested. Afterwards it checks that Plex really removed the file. Everything is listed under **History**.
 
 ## Coming from the original Cleanarr
 
@@ -76,7 +76,7 @@ for t in tests/test_*.py; do python3 "$t"; done
 
 # a demo with invented films and no real Plex
 python3 tests/fake_plex.py 32499 &
-cd app && CONFIG_DIR=/tmp/cleanarr PLEX_BASE_URL=http://127.0.0.1:32499 PLEX_TOKEN=test-token \
+cd app && CONFIG_DIR=/tmp/dupejanitor PLEX_BASE_URL=http://127.0.0.1:32499 PLEX_TOKEN=test-token \
   waitress-serve --listen=127.0.0.1:8080 main:app
 ```
 

@@ -62,7 +62,7 @@ def _secret_key():
 
 
 app.secret_key = _secret_key()
-app.config.update(SESSION_COOKIE_NAME="cleanarr_session", SESSION_COOKIE_HTTPONLY=True,
+app.config.update(SESSION_COOKIE_NAME="dupejanitor_session", SESSION_COOKIE_HTTPONLY=True,
                   SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(days=30))
 
 
@@ -105,7 +105,7 @@ def check_request():
                         "or add this name to ALLOWED_HOSTS.", 403, mimetype="text/plain")
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.path != "/login":
         # Other websites can't send this header without the permission this app never gives
-        if request.headers.get("X-Cleanarr") != "1" or request.headers.get("Sec-Fetch-Site") == "cross-site":
+        if request.headers.get("X-DupeJanitor") != "1" or request.headers.get("Sec-Fetch-Site") == "cross-site":
             return jsonify(error="This request didn't come from the app's own page."), 403
     if not AUTH_ON or request.path in OPEN_PATHS or request.path.startswith("/static/"):
         return None
@@ -306,4 +306,4 @@ def export():
                 round(v["duration"] / 60000, 1) if v["duration"] else "", "; ".join(v["files"]),
                 " ".join(n["text"] for n in i["notes"])]))
     return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
-                    headers={"Content-Disposition": f"attachment; filename=cleanarr-{kind}.csv"})
+                    headers={"Content-Disposition": f"attachment; filename=dupejanitor-{kind}.csv"})

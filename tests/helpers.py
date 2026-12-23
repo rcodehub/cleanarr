@@ -6,7 +6,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "app"), os.path.join(ROOT, "tests")]
-CONFIG = os.environ["CONFIG_DIR"] = tempfile.mkdtemp(prefix="cleanarr-test-")
+CONFIG = os.environ["CONFIG_DIR"] = tempfile.mkdtemp(prefix="dupejanitor-test-")
 for name in ("UI_PASSWORD", "UI_USERNAME", "LIBRARY_NAMES", "DRY_RUN", "PLEX_WEB_URL", "ALLOWED_HOSTS", "DEBUG"):
     os.environ.pop(name, None)
 os.environ["PLEX_TOKEN"] = "test-token"
