@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Cleanarr</Name>
+  <Repository>ghcr.io/rcodehub/cleanarr:latest</Repository>
+  <Registry>https://ghcr.io/rcodehub/cleanarr</Registry>
+  <Network>bridge</Network>
+  <beta>True</beta>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/rcodehub/cleanarr/issues</Support>
+  <Project>https://github.com/rcodehub/cleanarr</Project>
+  <ReadMe>https://github.com/rcodehub/cleanarr/blob/master/README.md</ReadMe>
+  <Overview>Finds movies and episodes that Plex has more than one version of, suggests which one to keep, and deletes the rest through Plex. Also finds leftover sample files. At least one working copy always stays, and odd cases (different cuts, missing audio, files with several episodes) are flagged for you to check. Turn on "Allow media deletion" in Plex under Settings, Library. A modernized fork of se1exin/Cleanarr, rewritten by AI (Claude). Deleting is permanent: start with the dry run and check the results yourself.</Overview>
+  <Category>MediaApp:Video Tools:Utilities</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/rcodehub/Unraid-CA-Apps/refs/heads/main/templates/cleanarr.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/rcodehub/cleanarr/refs/heads/master/app/static/icon.png</Icon>
+  <ExtraParams>--security-opt=no-new-privileges:true</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <Date>2026-12-23</Date>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>A Plex Media Server with "Allow media deletion" turned on.</Requires>
+  <Config Name="Web UI port" Target="8080" Default="5000" Mode="tcp" Description="Port for the web page." Type="Port" Display="always" Required="true" Mask="false">5000</Config>
+  <Config Name="App data" Target="/config" Default="/mnt/user/appdata/cleanarr" Mode="rw" Description="Settings, ignore list and history. Keep the Container Path /config." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/cleanarr</Config>
+  <Config Name="Plex address" Target="PLEX_BASE_URL" Default="" Mode="" Description="For example http://192.168.1.100:32400" Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Plex token" Target="PLEX_TOKEN" Default="" Mode="" Description="See support.plex.tv, Finding an authentication token." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="UI password" Target="UI_PASSWORD" Default="" Mode="" Description="Password for the web page. Blank means anyone on your network can delete media." Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="UI username" Target="UI_USERNAME" Default="admin" Mode="" Description="Sign-in name, used when a password is set." Type="Variable" Display="always" Required="false" Mask="false">admin</Config>
+  <Config Name="Dry run" Target="DRY_RUN" Default="1|0" Mode="" Description="1 = only log what would be deleted. Set to 0 to delete for real." Type="Variable" Display="always" Required="false" Mask="false">1</Config>
+  <Config Name="Accept any certificate" Target="BYPASS_SSL_VERIFY" Default="0|1" Mode="" Description="Set to 1 if you use https for Plex and its certificate is refused." Type="Variable" Display="advanced" Required="false" Mask="false">0</Config>
+  <Config Name="Plex address for the browser" Target="PLEX_WEB_URL" Default="" Mode="" Description="Only if your browser reaches Plex at another address than the one above." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Allowed host names" Target="ALLOWED_HOSTS" Default="" Mode="" Description="Domain names that may be used without a UI password, separated by commas." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User the app runs as." Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group the app runs as." Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+</Container>

@@ -1,0 +1,163 @@
+name: Build and publish image
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+      - run: pip install -r requirements.txt
+      - name: Run every test
+        run: |
+          set -e
+          for t in tests/test_*.py; do
+            echo "=== $t"
+            python3 "$t"
+          done
+      - name: Build the image and start it the way Unraid does
+        run: |
+          docker build -t cleanarr:test .
+          python3 tests/check_image.py cleanarr:test
+
+  publish:
+    # Only from master (a push, or Run workflow). Pull requests and other branches are tested, never published.
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Optional: add repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN to also publish to Docker Hub
+      DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/login-action@v3
+        if: ${{ env.DH_USER != '' }}
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: |
+            ghcr.io/${{ github.repository_owner }}/cleanarr
+            ${{ env.DH_USER != '' && format('{0}/cleanarr', env.DH_USER) || '' }}
+          tags: |
+            type=raw,value=latest
+            type=sha
+            type=raw,value=build-${{ github.run_number }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            BUILD_NUMBER=${{ github.run_number }}
+            BUILD_SHA=${{ github.sha }}
+
+  scan:
+    # Trivy scan of the image just pushed (its sha-<commit> tag, not :latest). Report only: the
+    # findings go to the run summary and the Security tab; the publish never fails because of them.
+    # trivy-action MUST stay pinned to a full commit SHA (its tags were rewritten to malware in
+    # March 2026); Dependabot proposes SHA updates and tests/test_workflows.py enforces the pin.
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/cleanarr:sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Scan the published image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          format: sarif
+          output: trivy-results.sarif
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH,MEDIUM
+          limit-severities-for-sarif: true   # SARIF ignores `severity` without this
+          exit-code: '0'
+
+      - name: Summary on the run page
+        if: always()
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          run = json.load(open('trivy-results.sarif'))['runs'][0]
+          rules = run['tool']['driver'].get('rules', [])
+          sevs = ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN')
+          rows = []
+          for r in run.get('results', []):
+              tags = rules[r['ruleIndex']].get('properties', {}).get('tags', []) if 'ruleIndex' in r else []
+              lines = dict(l.split(': ', 1) for l in r['message']['text'].splitlines() if ': ' in l)
+              rows.append((next((t for t in tags if t in sevs), '?'), r['ruleId'], lines.get('Package', ''), lines.get('Installed Version', ''), lines.get('Fixed Version', '')))
+          print(f"### Trivy: {len(rows)} finding(s) with a fix available (medium and up)\n")
+          if rows:
+              print('| Severity | Vulnerability | Package | Installed | Fixed in |\n|---|---|---|---|---|')
+              for row in sorted(rows, key=lambda x: (sevs.index(x[0]) if x[0] in sevs else 9, x[2])):
+                  print('| ' + ' | '.join(row) + ' |')
+          PY
+
+      - name: Show the results on the Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-image
+
+  release:
+    # A GitHub release build-N for every image published from master, carrying the finished Unraid
+    # template (build number + newest CHANGELOG sections in <Changes>) as unraid-template.xml.
+    # rcodehub/Unraid-CA-Apps pulls it from the latest release (its apps.json), so this repository
+    # needs no secrets: the built-in token only creates the release here.
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp the Unraid template
+        run: |
+          cp cleanarr.xml unraid-template.xml
+          python3 .github/scripts/stamp_template.py unraid-template.xml CHANGELOG.md \
+            "$(TZ=America/New_York date +%Y-%m-%d)" "${{ github.run_number }}" 4
+          python3 -c "import xml.dom.minidom as m; m.parse('unraid-template.xml')"
+      - name: GitHub release with the template
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: |
+          awk '/^### /{n++} n==1' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Build ${{ github.run_number }}" > notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" unraid-template.xml --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" unraid-template.xml --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "Build ${{ github.run_number }}" \
+              --notes-file notes.md --latest
+          fi

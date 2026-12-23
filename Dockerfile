@@ -1,27 +1,28 @@
-FROM node:12 as build-stage
+FROM python:3.15-slim
 
-WORKDIR /frontend
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
-COPY ./frontend /frontend
+WORKDIR /app
+COPY requirements.txt .
+# Nothing installs packages at runtime, so pip goes once the app's packages are in
+RUN pip install --no-cache-dir -r requirements.txt \
+ && pip uninstall -y pip \
+ && rm -rf /usr/local/lib/python3*/ensurepip /root/.cache \
+ && ! python3 -m pip --version 2>/dev/null
 
-ENV REACT_APP_BACKEND_URL="/"
+COPY app/ /app/
 
-RUN yarn install && yarn build
+ARG BUILD_NUMBER=dev
+ARG BUILD_SHA=
+ENV BUILD_NUMBER=$BUILD_NUMBER BUILD_SHA=$BUILD_SHA \
+    CONFIG_DIR=/config PORT=8080 PUID=99 PGID=100 \
+    PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 
+VOLUME /config
+EXPOSE 8080
 
-FROM tiangolo/uwsgi-nginx-flask:python3.10
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+  CMD python3 -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT', '8080'), timeout=4)" || exit 1
 
-ENV STATIC_INDEX 1
-ENV CONFIG_DIR "/config"
-
-COPY ./backend/requirements.txt/ /app
-RUN pip install -r /app/requirements.txt
-COPY ./backend /app
-
-COPY --from=build-stage /frontend/build /app/static
-COPY --from=build-stage /frontend/build/static/css /app/static/css
-COPY --from=build-stage /frontend/build/static/js /app/static/js
-RUN mkdir -p $CONFIG_DIR
-
-# copied from here: https://github.com/se1exin/Cleanarr/issues/135#issuecomment-2091709103
-RUN echo "buffer-size=32768" >> /app/uwsgi.ini
+# See start.sh for why this is a script and why it starts as root
+CMD ["/bin/sh", "/app/start.sh"]

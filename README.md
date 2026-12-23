@@ -1,166 +1,87 @@
 # Cleanarr
 
-A simple UI to help find and delete duplicate and sample files from your Plex server.
+Finds movies and episodes that Plex has more than one version of, suggests which one to keep, and deletes the rest through Plex. It also finds leftover sample files.
 
-> Note: At this time only Plex Content Libraries (TV/Movies) are supported.
+![The duplicates list, with a suggested version to keep for each title](screenshots/duplicates.png)
 
-## Plex Setup
-You need to check `Settings | Library | Allow media deletion` within your plex server’s settings
+This is a modernized fork of [se1exin/Cleanarr](https://github.com/se1exin/Cleanarr). The code was rewritten by AI (Claude) and is tested against a simulated Plex server. Deleting is permanent, so start with the dry run and check the results yourself.
 
-You will need a Plex Token: [How to find your Plex Token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)
+## Before you start
 
-## Run with Docker
+1. In Plex, turn on **Settings > Library > Allow media deletion**.
+2. Find your [Plex token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/).
 
-This project is available as a docker container on [Docker Hub](https://hub.docker.com/r/selexin/cleanarr).
+Cleanarr only talks to Plex, so it needs no access to your media folders.
 
-### Docker Parameters
+## Install
 
-You will need to set the correct parameters for your setup:
+**Unraid:** use the template [`cleanarr.xml`](cleanarr.xml).
 
-| Parameter | Function |
-| ----- | --- |
-| `-v /some/path/on/your/computer:/config` | (**required**) Volume mount for config directory |
-| `-e PLEX_BASE_URL="plex_address"` | (**required**) Plex Server Address (e.g. http://192.169.1.100:32400) |
-| `-e PLEX_TOKEN="somerandomstring"` | (**required**) A valid Plex token for your Plex Server ([How to find your Plex Token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)) |
-| `-e LIBRARY_NAMES="Movies"`| (**optional**) Name(s) of your Plex Libraries to search. Separate multiple library names with ";" character. E.g. `"Movies 1;Movies 2"`. Default value is **"Movies"** |
-| `-e BYPASS_SSL_VERIFY=1` | (**optional**) Disable SSL certificate verification. Use this if your Plex Server has "Secure Connections: Required" and you are having issues connecting to it. (Thanks [@booksarestillbetter - #2](https://github.com/se1exin/cleanarr/issues/2)) |
-| `-p 5000:80` | (**required**) Expose the UI via the selected port (in this case `5000`). Change `5000` to the port of your choosing, but don't change the number `80`. |
-| `-e PAGE_SIZE=50` | (**optional**) To avoid plex timeouts, results are loaded in pages (or chunks). If you recieve Plex Timeout errors, try setting this parameter to a lower value. |
-| `-e DEBUG=0` | (**optional**) To enable debug logging set `DEBUG` to `1` |
-| `-e PLEX_TIMEOUT=7200` | (**optional**) modify the timeout for wrapper (Error : Failed to load content!) |
+**Docker Compose:** see [`docker-compose.yml`](docker-compose.yml).
 
-#### Example running directly with docker (with make)
-
-##### build
+**Docker:**
 
 ```shell
-make build # this will create an .env file if it doesn't already exist
-# edit .env file
+docker run -d --name cleanarr -p 5000:8080 -v /path/to/config:/config \
+  -e PLEX_BASE_URL=http://192.168.1.100:32400 -e PLEX_TOKEN=your-token \
+  -e UI_PASSWORD=choose-a-password -e DRY_RUN=1 \
+  ghcr.io/rcodehub/cleanarr:latest
 ```
 
-##### run
+Then open `http://your-server:5000`. When the results look right, set `DRY_RUN` to `0`.
+
+| Variable | What it does |
+| --- | --- |
+| `PLEX_BASE_URL` | **Required.** Address of your Plex server, such as `http://192.168.1.100:32400`. |
+| `PLEX_TOKEN` | **Required.** Your Plex token. |
+| `UI_PASSWORD` | Password for the web page. Without one, anyone on your network can delete media. |
+| `UI_USERNAME` | Sign-in name. Default `admin`. |
+| `DRY_RUN` | `1` logs what would be deleted and deletes nothing. Default `0`. |
+| `LIBRARY_NAMES` | Libraries to scan, separated by `;`. Default: every movie and TV library. The Settings page overrides this. |
+| `PUID`, `PGID` | User and group the app runs as. Default `99` and `100`. |
+| `PLEX_WEB_URL` | Address your browser uses for Plex, if it differs from `PLEX_BASE_URL`. |
+| `BYPASS_SSL_VERIFY` | `1` accepts any certificate from Plex. |
+| `ALLOWED_HOSTS` | Domain names that may be used without `UI_PASSWORD`, for example behind a proxy with its own sign-in. |
+| `PAGE_SIZE` | Titles asked for per request, 5 to 200. Default `50`. Lower it if Plex times out. |
+| `PLEX_TIMEOUT` | Seconds to wait for Plex. Default `120`. |
+| `PORT` | Port inside the container. Default `8080`. |
+| `DEBUG` | `1` logs more detail. |
+
+## How it decides
+
+You choose the rules under **Settings**. By default the best version has the highest resolution, then HDR, then bitrate, then size.
+
+A title is only suggested for deletion when nothing about it looks odd. These need you to look first:
+
+- the versions have different lengths, so they may be different cuts
+- two versions may be the same file seen through two folders
+- a file seems to hold more than one episode
+- the best version lacks an audio language that another one has
+- Plex can't find a file, or hasn't analyzed it yet
+
+Before every deletion, Cleanarr asks Plex for the current state and refuses if no working version would be left. Samples are the exception: you can delete one that is a title's only file, but it is never suggested. Afterwards it checks that Plex really removed the file. Everything is listed under **History**.
+
+## Coming from the original Cleanarr
+
+- Point `/config` at the same folder. Your ignore list and space saved are carried over, and `db.json` isn't changed.
+- The port inside the container is now `8080`, not `80`.
+- All movie and TV libraries are scanned by default, not only one called "Movies".
+- The terminal version (`cli.py`) is gone.
+
+## Development
 
 ```shell
-# set CONFIG_MOUNT to a location on your machine where you wish to store the state from Cleanarr
-CONFIG_MOUNT=/tmp/config make run
-```
-
-#### Example running directly with docker (manually)
-```shell
-# you can build and run manually
-docker build -t=selexin/cleanarr:latest .
-docker run \
-	-e PLEX_BASE_URL="http://192.169.1.100:32400" \
-	-e PLEX_TOKEN="somerandomstring" \
-	-e LIBRARY_NAMES="Movies" \
-	-p 5000:80 \
-  -v /some/path/on/your/computer:/config \
-	selexin/cleanarr:latest
-	
-```
-
-#### Example using Docker Compose
-(Thanks @JesseWebDotCom - #8)
-
-Note that environment variables should **not** be quoted when using docker-compose.yml format
-
-```
-version: '3'
-
-services:
-
-  cleanarr:
-    image: selexin/cleanarr:latest
-    container_name: cleanarr
-    hostname: cleanarr
-    ports:
-      - "5000:80"
-    environment:
-      - BYPASS_SSL_VERIFY=1
-      - PLEX_TOKEN=somerandomstring
-      - PLEX_BASE_URL=http://192.169.1.100:32400
-      - LIBRARY_NAMES=Adult Movies;Kid Videos
-    volumes:
-      - /some/path/on/your/computer:/config
-    restart: unless-stopped
-```
-
-
-You can then access the UI in your browser at [http://localhost:5000/](http://localhost:5000/).
-
-## Run from Source / Setup Development Environment
-
-To run from source you need to run two parts - the Python Backend and React Frontend.
-
-First clone down this repo:
-```
-git clone https://github.com/se1exin/cleanarr
-```
-
-## Backend
-
-Requirements: `python3`
-
-The backend is just a thin wrapper around the Python Plex API using `Flask` to serve requests. I recommend using a `virtualenv` to run.
-
-You should change to the `backend` folder to get things running:
-```
-cd backend
-```
-
-Setup the python environment and dependencies:
-```
-python3 -m venv venv
-source venv/bin/activate
 pip install -r requirements.txt
+for t in tests/test_*.py; do python3 "$t"; done
+
+# a demo with invented films and no real Plex
+python3 tests/fake_plex.py 32499 &
+cd app && CONFIG_DIR=/tmp/cleanarr PLEX_BASE_URL=http://127.0.0.1:32499 PLEX_TOKEN=test-token \
+  waitress-serve --listen=127.0.0.1:8080 main:app
 ```
-
-Run the Backend:
-```
-PLEX_BASE_URL="plex_address" PLEX_TOKEN="somerandomstring" LIBRARY_NAMES="Movies" PLEX_TIMEOUT="7200" FLASK_APP=main python -m flask run
-```
-
-The backend will start and run from port `5000` on `localhost` (e.g. [http:localhost:5000](http:localhost:5000)).
-
-If you are running on a remote server :
-```
-PLEX_BASE_URL="http://plex_address:32400" PLEX_TOKEN="somerandomstring" LIBRARY_NAMES="Movies" FLASK_APP=main python -m flask run --host=IP.remote.server
-```
-See [Flask's Docs for more run options (such as chaning the port)](https://flask.palletsprojects.com/en/1.1.x/cli/).
-
-## Frontend
-
-Requirements: `node`, `yarn`.
-
-You should change to the `frontend` folder to get things running:
-```
-cd frontend
-```
-
-Setup the node environment and dependencies:
-```
-yarn install
-```
-
-Run the Frontend development server:
-
->Note: change `REACT_APP_BACKEND_URL` to match where your backend is running at - **make sure to include the trailing slash!**
-```
-REACT_APP_BACKEND_URL="http://localhost:5000/" yarn start
-```
-
-The frontend will now be available in your browser at [http:localhost:3000](http:localhost:3000).
-
-
-## Screenshots
-
-![Demo of deleting duplicate movies](screenshots/demo.gif)
-
 
 ## Credits
-Thanks to the following projects:
-- [pkkid/python-plexapi](https://github.com/pkkid/python-plexapi)
-- [tiangolo/uwsgi-nginx-flask-docker](https://github.com/tiangolo/uwsgi-nginx-flask-docker)
 
-## License
-MIT - see [LICENSE.md](https://github.com/se1exin/cleanarr/blob/master/LICENSE.md)
+Original by [se1exin](https://github.com/se1exin/Cleanarr) and contributors. Uses [python-plexapi](https://github.com/pushingkarmaorg/python-plexapi), [Flask](https://flask.palletsprojects.com/) and UI SDK (`@ui-sdk/web`, Apache-2.0, in `app/static/ui-sdk`).
+
+MIT, see [LICENSE.md](LICENSE.md).

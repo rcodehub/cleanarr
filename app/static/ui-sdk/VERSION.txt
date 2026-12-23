@@ -1,0 +1,1 @@
+@ui-sdk/web 0.1.0-beta.26 (Apache-2.0), unmodified copy of its browser folder; web.css is one folder up.

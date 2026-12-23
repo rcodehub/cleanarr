@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cleanarr</title>
+<link rel="icon" href="/static/icon.png">
+<link rel="stylesheet" href="/static/web.css">
+<link rel="stylesheet" href="/static/style.css">
+<script type="module" src="/static/ui-sdk/web.js"></script>
+<script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <img src="/static/icon.png" alt="" width="28" height="28">
+  <h1>Cleanarr</h1>
+  <a id="server" target="_blank" rel="noopener" hidden></a>
+  <span id="saved" class="muted"></span>
+  <ui-button id="signout" hidden><button type="button">Sign out</button></ui-button>
+</header>
+<main>
+  <div id="notices" aria-live="polite"></div>
+  <section id="job" class="job" hidden aria-live="polite">
+    <div class="grow"><strong id="job-title"></strong> <span id="job-text" class="muted"></span>
+      <ui-progress id="job-bar" aria-label="Progress"><ui-progress-track><ui-progress-indicator></ui-progress-indicator></ui-progress-track></ui-progress>
+    </div>
+    <ui-button><button type="button" id="job-stop">Stop</button></ui-button>
+  </section>
+  <ui-tabs id="tabs" default-value="duplicates">
+    <ui-tabs-list aria-label="Sections">
+      <ui-tabs-tab value="duplicates"><button type="button">Duplicates</button></ui-tabs-tab>
+      <ui-tabs-tab value="samples"><button type="button">Samples</button></ui-tabs-tab>
+      <ui-tabs-tab value="history"><button type="button">History</button></ui-tabs-tab>
+      <ui-tabs-tab value="settings"><button type="button">Settings</button></ui-tabs-tab>
+    </ui-tabs-list>
+    <ui-tabs-panel value="duplicates" keep-mounted><div id="duplicates"></div></ui-tabs-panel>
+    <ui-tabs-panel value="samples" keep-mounted><div id="samples"></div></ui-tabs-panel>
+    <ui-tabs-panel value="history" keep-mounted><div id="history"></div></ui-tabs-panel>
+    <ui-tabs-panel value="settings" keep-mounted><div id="settings"></div></ui-tabs-panel>
+  </ui-tabs>
+  <footer class="muted" id="build"></footer>
+</main>
+<ui-alert-dialog id="confirm">
+  <ui-alert-dialog-backdrop hidden></ui-alert-dialog-backdrop>
+  <ui-alert-dialog-content hidden>
+    <ui-alert-dialog-title id="confirm-title"></ui-alert-dialog-title>
+    <ui-alert-dialog-description id="confirm-text"></ui-alert-dialog-description>
+    <ul id="confirm-files" class="files" tabindex="0" aria-label="Files to delete"></ul>
+    <div class="row end">
+      <ui-alert-dialog-close><button type="button">Cancel</button></ui-alert-dialog-close>
+      <ui-alert-dialog-close value="confirm"><button type="button" id="confirm-yes" data-variant="destructive">Delete</button></ui-alert-dialog-close>
+    </div>
+  </ui-alert-dialog-content>
+</ui-alert-dialog>
+</body>
+</html>

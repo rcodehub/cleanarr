@@ -1,4 +1,10 @@
-Dockerfile
-.idea
-backend/venv
-frontend/node_modules
+.git
+.github
+tests
+screenshots
+__pycache__
+*.pyc
+*.md
+*.xml
+docker-compose.yml
+venv
